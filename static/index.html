@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>reddit-monitor</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #1a1d23;
+      --surface-2: #232730;
+      --border: #2a2f3a;
+      --text: #e6e8eb;
+      --text-dim: #9aa3b1;
+      --accent: #ff6b35;
+      --accent-dim: #b84823;
+      --good: #4ade80;
+      --bad: #f87171;
+      --muted: #4b5563;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font: 14px/1.5 -apple-system, system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    .layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+    aside {
+      background: var(--surface); border-right: 1px solid var(--border);
+      padding: 16px; overflow-y: auto;
+    }
+    main { padding: 24px; overflow-y: auto; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    h2 { font-size: 15px; margin: 24px 0 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+    button {
+      background: var(--accent); color: white; border: none;
+      padding: 8px 14px; border-radius: 6px; font-weight: 600;
+      cursor: pointer; font-size: 13px;
+    }
+    button:hover { background: var(--accent-dim); }
+    button.ghost {
+      background: transparent; color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    button.ghost:hover { color: var(--text); border-color: var(--text-dim); }
+    button.small { padding: 4px 10px; font-size: 12px; }
+    input, textarea, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px 10px; font: inherit;
+    }
+    textarea { font-family: ui-monospace, monospace; font-size: 13px; resize: vertical; min-height: 100px; }
+    label { display: block; font-size: 12px; color: var(--text-dim); margin: 12px 0 4px; }
+    .proj {
+      padding: 10px; border-radius: 6px; cursor: pointer;
+      margin-bottom: 4px; border: 1px solid transparent;
+    }
+    .proj:hover { background: var(--surface-2); }
+    .proj.active { background: var(--surface-2); border-color: var(--accent); }
+    .proj-name { font-weight: 600; }
+    .proj-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 10px;
+      font-size: 11px; font-weight: 600; background: var(--accent-dim);
+    }
+    .badge.muted { background: var(--muted); color: var(--text); }
+    .feed-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 16px; margin-bottom: 12px;
+    }
+    .feed-meta { font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+    .feed-title { font-size: 16px; font-weight: 600; margin: 4px 0 8px; }
+    .feed-snippet {
+      background: var(--surface-2); padding: 10px; border-radius: 6px;
+      font-size: 13px; color: var(--text-dim); margin: 8px 0;
+      max-height: 120px; overflow: auto;
+    }
+    .feed-draft { margin-top: 12px; }
+    .feed-draft textarea { min-height: 140px; }
+    .feed-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .grow { flex: 1; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 6px; max-width: 360px;
+      animation: slideIn .2s ease-out;
+    }
+    .toast.error { border-color: var(--bad); }
+    .toast.success { border-color: var(--good); }
+    @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .empty {
+      text-align: center; color: var(--text-dim); padding: 40px;
+      border: 1px dashed var(--border); border-radius: 8px;
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,.6);
+      display: flex; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 24px; width: min(560px, 92vw);
+      max-height: 92vh; overflow-y: auto;
+    }
+    .modal h2 { margin-top: 0; color: var(--text); text-transform: none; font-size: 18px; }
+    .pill { display: inline-block; padding: 2px 6px; background: var(--surface-2); border-radius: 4px; font-size: 11px; margin-right: 4px; }
+    .kw-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+    .kw-row input[type=text] { flex: 1; }
+    .kw-row input[type=number] { width: 70px; }
+    .link { color: var(--accent); text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+    .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <h1>reddit-monitor</h1>
+    <button onclick="newProject()" style="width:100%">+ New project</button>
+    <h2>Projects</h2>
+    <div id="projects"></div>
+  </aside>
+  <main>
+    <div id="main-content">
+      <div class="empty">Select or create a project to start.</div>
+    </div>
+  </main>
+</div>
+
+<script>
+const API = (path, opts = {}) => fetch(path, {
+  headers: { 'Content-Type': 'application/json' },
+  ...opts,
+}).then(r => {
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+  if (r.status === 204) return null;
+  return r.json();
+});
+
+let state = { projects: [], selected: null, project: null, feed: [] };
+
+function toast(msg, kind = '') {
+  const t = document.createElement('div');
+  t.className = `toast ${kind}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+async function loadProjects() {
+  state.projects = await API('/api/projects');
+  renderProjects();
+}
+
+function renderProjects() {
+  const el = document.getElementById('projects');
+  el.innerHTML = state.projects.map(p => `
+    <div class="proj ${state.selected === p.id ? 'active' : ''}"
+         onclick="selectProject(${p.id})">
+      <div class="proj-name">${escapeHtml(p.name)}</div>
+      <div class="proj-meta">
+        ${p.pending_count > 0 ? `<span class="badge">${p.pending_count} pending</span>` : ''}
+        ${p.pending_count === 0 ? '<span class="badge muted">no drafts</span>' : ''}
+      </div>
+    </div>
+  `).join('') || '<div style="color:var(--text-dim);font-size:12px">No projects yet.</div>';
+}
+
+async function selectProject(id) {
+  state.selected = id;
+  state.project = await API(`/api/projects/${id}`);
+  // Fetch credentials status for the badge. Fail silently if the
+  // endpoint is unavailable (older server builds) — the badge just
+  // stays empty.
+  try {
+    const s = await API(`/api/projects/${id}/secrets`);
+    state.project.secretsStatus = s.secrets;
+  } catch {
+    state.project.secretsStatus = null;
+  }
+  await loadFeed();
+  renderProjects();
+  renderMain();
+}
+
+async function loadFeed() {
+  state.feed = await API('/api/feed');
+}
+
+function renderMain() {
+  const p = state.project;
+  const m = document.getElementById('main-content');
+  if (!p) {
+    m.innerHTML = '<div class="empty">Select or create a project to start.</div>';
+    return;
+  }
+  m.innerHTML = `
+    <div class="row" style="margin-bottom: 16px;">
+      <h1 style="margin:0; flex:1">${escapeHtml(p.name)}</h1>
+      <button class="ghost" onclick="editProject()">Edit</button>
+      <button onclick="triggerScan()">Scan now</button>
+      <button class="ghost" onclick="triggerWarmupScan()">Warmup scan</button>
+      <label style="margin-left:12px;font-size:12px;color:var(--text-dim);cursor:pointer" title="Skip the rate-limit bail-out. Reddit may temporarily throttle or ban this account.">
+        <input type="checkbox" id="ignore-ratelimit" />
+        Ignore rate limit
+      </label>
+      <span id="creds-badge" style="margin-left:8px;font-size:11px;color:var(--text-dim)">${credsBadge(p)}</span>
+      <span id="mode-badge" style="margin-left:8px;font-size:11px;color:var(--text-dim)">${modeBadge(p)}</span>
+    </div>
+    <div style="color:var(--text-dim);margin-bottom:16px">
+      <strong>Subreddits:</strong> ${p.subreddits.length ? p.subreddits.map(s => `<span class="pill">r/${escapeHtml(s)}</span>`).join('') : '(none)'}
+      &nbsp;&nbsp;
+      <strong>Keywords:</strong> ${p.keywords.length ? p.keywords.map(k => `<span class="pill">${escapeHtml(k.keyword)} (${k.weight})</span>`).join('') : '(none)'}
+      &nbsp;&nbsp;
+      <strong>Product:</strong> ${p.product_url ? `<a href="${escapeHtml(p.product_url)}" target="_blank" class="link">${escapeHtml(p.product_url)}</a>` : '(none)'}
+    </div>
+    <h2>Pending drafts (${state.feed.filter(f => f.project_id === p.id).length})</h2>
+    <div id="feed">
+      ${state.feed.filter(f => f.project_id === p.id).map(renderFeedItem).join('') || '<div class="empty">No pending drafts. Click "Scan now" to find threads.</div>'}
+    </div>
+  `;
+}
+
+function renderFeedItem(item) {
+  const age = item.age_hours < 1 ? `${Math.round(item.age_hours * 60)}m` : `${item.age_hours.toFixed(1)}h`;
+  return `
+    <div class="feed-item" id="item-${item.id}">
+      <div class="feed-meta">
+        <span class="pill">r/${escapeHtml(item.subreddit)}</span>
+        <span class="pill">${age} old</span>
+        <span class="pill">${item.upvotes}↑ / ${item.num_comments}💬</span>
+        <span class="pill">score ${item.score}</span>
+        <a href="${escapeHtml(item.url)}" target="_blank" class="link">open thread →</a>
+      </div>
+      <div class="feed-title">${escapeHtml(item.title)}</div>
+      ${item.snippet ? `<div class="feed-snippet">${escapeHtml(item.snippet)}</div>` : ''}
+      ${item.matched_keywords ? `<div style="font-size:11px;color:var(--text-dim)">matched: ${item.matched_keywords.split(',').map(escapeHtml).join(', ')}</div>` : ''}
+      <div class="feed-draft">
+        <label>Draft reply</label>
+        <textarea id="draft-${item.id}">${escapeHtml(item.draft_body || '(no draft yet — regenerate)')}</textarea>
+        <div class="feed-actions">
+          <button class="ghost" onclick="regenerate(${item.id})">Regenerate draft</button>
+          <button class="ghost" onclick="copyDraft(${item.id}, '${escapeHtml(item.url)}')">Copy & open Reddit</button>
+          <button class="grow"></button>
+          <button class="ghost" onclick="dismiss(${item.id})">Skip</button>
+          <button onclick="markPosted(${item.id})">Mark posted</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function triggerScan() {
+  if (!state.project) return;
+  const ignore = document.getElementById('ignore-ratelimit')?.checked;
+  if (ignore) {
+    if (!confirm('Ignore the rate limit? Reddit may throttle or temporarily ban this account.')) return;
+  }
+  toast(ignore ? 'Scanning (ignoring rate limit)…' : 'Scanning…');
+  try {
+    const result = await API(`/api/projects/${state.project.id}/scan?ignore_rate_limit=${ignore}`, { method: 'POST' });
+    toast(`Scanned ${result.scanned} threads, ${result.new_results} new drafts`, 'success');
+    await loadFeed();
+    renderMain();
+  } catch (e) {
+    toast(`Scan failed: ${e.message}`, 'error');
+  }
+}
+
+async function triggerWarmupScan() {
+  if (!state.project) return;
+  const ignore = document.getElementById('ignore-ratelimit')?.checked;
+  if (ignore) {
+    if (!confirm('Ignore the rate limit? Reddit may throttle or temporarily ban this account.')) return;
+  }
+  toast(ignore ? 'Warmup scan (ignoring rate limit)…' : 'Warmup scan: fetching easy-to-post subs…');
+  try {
+    const result = await API(`/api/projects/${state.project.id}/warmup-scan?ignore_rate_limit=${ignore}`, { method: 'POST' });
+    toast(
+      `Warmup: ${result.new_results} new drafts from ${result.warmup_subs_queued} easy subs`,
+      'success'
+    );
+    await loadFeed();
+    renderMain();
+  } catch (e) {
+    toast(`Warmup scan failed: ${e.message}`, 'error');
+  }
+}
+
+async function regenerate(scanResultId) {
+  try {
+    const draft = await API(`/api/drafts/${scanResultId}/regenerate`, { method: 'POST' });
+    const ta = document.getElementById(`draft-${scanResultId}`);
+    if (ta) ta.value = draft.body;
+    toast('Draft regenerated', 'success');
+  } catch (e) {
+    toast(`Regenerate failed: ${e.message}`, 'error');
+  }
+}
+
+async function copyDraft(scanResultId, url) {
+  const ta = document.getElementById(`draft-${scanResultId}`);
+  if (!ta) return;
+  // Try the modern async Clipboard API first (works on https or on
+  // localhost). On http://<lan-ip>, the page is "insecure" and the
+  // browser refuses clipboard.writeText() with a permission error.
+  // Fall back to the legacy execCommand path which still works there.
+  let copied = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(ta.value);
+      copied = true;
+    }
+  } catch (e) {
+    copied = false;
+  }
+  if (!copied) {
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    try {
+      copied = document.execCommand('copy');
+    } catch (e) {
+      copied = false;
+    }
+    // De-select so the user can still edit
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  if (copied) {
+    toast('Draft copied — paste in Reddit tab', 'success');
+  } else {
+    toast('Copy blocked — text is selected, press Ctrl+C', 'error');
+  }
+  // Open the Reddit thread in a new tab. Most browsers allow this from
+  // a direct user click handler; if the popup is blocked, the user can
+  // click the link manually from the post title.
+  const win = window.open(url, '_blank');
+  if (!win) {
+    toast('Popup blocked — click the post title to open Reddit', 'error');
+  }
+}
+
+async function markPosted(scanResultId) {
+  try {
+    await API('/api/posted', { method: 'POST', body: JSON.stringify({ scan_result_id: scanResultId }) });
+    state.feed = state.feed.filter(f => f.id !== scanResultId);
+    renderMain();
+    renderProjects();
+    toast('Marked posted', 'success');
+  } catch (e) {
+    toast(`Failed: ${e.message}`, 'error');
+  }
+}
+
+async function dismiss(scanResultId) {
+  try {
+    await API('/api/dismiss', { method: 'POST', body: JSON.stringify({ scan_result_id: scanResultId }) });
+    state.feed = state.feed.filter(f => f.id !== scanResultId);
+    renderMain();
+    toast('Skipped', 'success');
+  } catch (e) {
+    toast(`Failed: ${e.message}`, 'error');
+  }
+}
+
+async function newProject() {
+  const name = prompt('Project name:');
+  if (!name) return;
+  try {
+    const proj = await API('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
+    state.projects.unshift(proj);
+    selectProject(proj.id);
+    toast('Project created — configure subreddits and keywords', 'success');
+  } catch (e) {
+    toast(`Create failed: ${e.message}`, 'error');
+  }
+}
+
+async function editProject() {
+  const p = state.project;
+  if (!p) return;
+  // Refresh credentials status so the modal shows the current state.
+  try {
+    const s = await API(`/api/projects/${p.id}/secrets`);
+    p.secretsStatus = s.secrets;
+  } catch {
+    p.secretsStatus = p.secretsStatus || null;
+  }
+  const html = `
+    <div class="modal-bg" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <h2>Edit ${escapeHtml(p.name)}</h2>
+        <label>Name</label>
+        <input id="m-name" value="${escapeHtml(p.name)}" />
+        <label>Persona (who you are when posting)</label>
+        <textarea id="m-persona">${escapeHtml(p.persona)}</textarea>
+        <label>Voice notes (how to sound)</label>
+        <textarea id="m-voice">${escapeHtml(p.voice_notes)}</textarea>
+        <label>Product URL (mention once if relevant)</label>
+        <input id="m-url" value="${escapeHtml(p.product_url)}" />
+        <label>Posting mode</label>
+        <select id="m-mode">
+          <option value="credibility" ${p.mode === 'credibility' ? 'selected' : ''}>Build credibility (never mention product)</option>
+          <option value="advertise"   ${p.mode === 'advertise'   ? 'selected' : ''}>Advertise (mention product in ~20% of drafts)</option>
+        </select>
+        <p style="margin:4px 0 8px;font-size:11px;color:var(--text-dim)">
+          Start in credibility mode. Once the account has established a history of helpful comments, switch to advertise.
+        </p>
+        <label>Subreddits (one per line)</label>
+        <textarea id="m-subs">${p.subreddits.join('\\n')}</textarea>
+        <label>Keywords</label>
+        <div id="m-kws">
+          ${p.keywords.map(k => `
+            <div class="kw-row">
+              <input type="text" value="${escapeHtml(k.keyword)}" />
+              <input type="number" value="${k.weight}" min="1" max="20" />
+              <button class="ghost small" onclick="this.parentElement.remove()">×</button>
+            </div>
+          `).join('')}
+        </div>
+        <button class="ghost small" onclick="addKwRow()">+ keyword</button>
+
+        <h3 style="margin-top:24px;font-size:13px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.04em">Reddit API credentials</h3>
+        <p style="margin:4px 0 8px;font-size:12px;color:var(--text-dim)">
+          Per-project OAuth. The scanner uses these to fetch new posts.
+          Get them by running <code>auth_setup.py</code> once.
+        </p>
+        <div id="m-secrets">
+          <label>Client ID</label>
+          <input id="m-secret-REDDIT_CLIENT_ID" type="password" autocomplete="off" placeholder="REDDIT_CLIENT_ID" />
+          <label>Client Secret</label>
+          <input id="m-secret-REDDIT_CLIENT_SECRET" type="password" autocomplete="off" placeholder="REDDIT_CLIENT_SECRET" />
+          <label>Refresh Token</label>
+          <input id="m-secret-REDDIT_REFRESH_TOKEN" type="password" autocomplete="off" placeholder="REDDIT_REFRESH_TOKEN" />
+          <label>User Agent</label>
+          <input id="m-secret-REDDIT_USER_AGENT" type="text" placeholder="reddit-monitor/1.0 (by /u/yourname)" />
+          <label>Cookie header (paste from browser dev tools)</label>
+          <input id="m-secret-REDDIT_COOKIE" type="password" autocomplete="off" placeholder="reddit_session=...; token_v2=..." style="font-family:monospace" />
+          <p id="m-secrets-status" style="margin:6px 0 0;font-size:11px;color:var(--text-dim)"></p>
+        </div>
+
+        <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
+          <button class="ghost" onclick="closeModal()">Cancel</button>
+          <button onclick="saveProject()">Save</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
+  // Update the credentials status text in the rendered modal.
+  const statusEl = document.getElementById('m-secrets-status');
+  if (statusEl && p.secretsStatus) {
+    const keys = ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET', 'REDDIT_REFRESH_TOKEN', 'REDDIT_USER_AGENT', 'REDDIT_COOKIE'];
+    const labels = {REDDIT_CLIENT_ID: 'Client ID', REDDIT_CLIENT_SECRET: 'Client Secret', REDDIT_REFRESH_TOKEN: 'Refresh Token', REDDIT_USER_AGENT: 'User Agent', REDDIT_COOKIE: 'Cookie'};
+    const configured = keys.filter(k => p.secretsStatus[k]).map(k => labels[k]).join(', ');
+    statusEl.textContent = configured
+      ? `Currently configured: ${configured}. Leave fields blank to keep existing values.`
+      : 'No credentials yet. Fill all four fields and click Save.';
+  }
+}
+
+function addKwRow() {
+  document.getElementById('m-kws').insertAdjacentHTML('beforeend', `
+    <div class="kw-row">
+      <input type="text" placeholder="keyword" />
+      <input type="number" value="5" min="1" max="20" />
+      <button class="ghost small" onclick="this.parentElement.remove()">×</button>
+    </div>
+  `);
+}
+
+function credsBadge(p) {
+  if (!p.secretsStatus) return '';
+  const all = Object.values(p.secretsStatus).every(Boolean);
+  if (all) return '🔑 OAuth: configured';
+  const configured = Object.values(p.secretsStatus).filter(Boolean).length;
+  return `🔑 OAuth: ${configured}/4 (partial)`;
+}
+
+function modeBadge(p) {
+  if (!p.mode) return '';
+  if (p.mode === 'advertise') return '📢 Advertise mode';
+  return '👤 Credibility mode';
+}
+
+function closeModal() {
+  const m = document.querySelector('.modal-bg');
+  if (m) m.remove();
+}
+
+async function saveProject() {
+  const id = state.project.id;
+  const name = document.getElementById('m-name').value;
+  const persona = document.getElementById('m-persona').value;
+  const voice = document.getElementById('m-voice').value;
+  const url = document.getElementById('m-url').value;
+  const subs = document.getElementById('m-subs').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const kws = Array.from(document.querySelectorAll('#m-kws .kw-row')).map(row => ({
+    keyword: row.querySelector('input[type=text]').value,
+    weight: parseInt(row.querySelector('input[type=number]').value) || 5,
+  })).filter(k => k.keyword);
+  try {
+    const mode = document.getElementById('m-mode').value;
+    await API(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify({ name, persona, voice_notes: voice, product_url: url, mode }) });
+    await API(`/api/projects/${id}/subs`, { method: 'POST', body: JSON.stringify({ subreddits: subs }) });
+    await API(`/api/projects/${id}/keywords`, { method: 'POST', body: JSON.stringify({ keywords: kws }) });
+    // Credentials — only POST when the user touched at least one field.
+    // Empty fields mean "leave unchanged", so we filter them out before
+    // sending. This matches the backend's stored value semantics:
+    // empty value = clear, missing key = no change.
+    const secretKeys = ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET', 'REDDIT_REFRESH_TOKEN', 'REDDIT_USER_AGENT', 'REDDIT_COOKIE'];
+    const secrets = {};
+    let secretsTouched = false;
+    for (const k of secretKeys) {
+      const el = document.getElementById('m-secret-' + k);
+      if (!el) continue;
+      const v = el.value;
+      // Empty string = no change (don't accidentally clear on save).
+      if (v !== '') {
+        secrets[k] = v;
+        secretsTouched = true;
+      }
+    }
+    if (secretsTouched) {
+      await API(`/api/projects/${id}/secrets`, { method: 'PUT', body: JSON.stringify(secrets) });
+    }
+    closeModal();
+    await loadProjects();
+    await selectProject(id);
+    toast('Saved', 'success');
+  } catch (e) {
+    toast(`Save failed: ${e.message}`, 'error');
+  }
+}
+
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+loadProjects();
+</script>
+</body>
+</html>

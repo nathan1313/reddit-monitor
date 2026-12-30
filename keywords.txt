@@ -1,0 +1,60 @@
+10	looking for a tool
+10	best alternative to
+10	recommendations for
+10	what tool do you use
+10	anyone recommend a tool
+10	how do you monitor
+9	open source alternative
+9	self-hosted alternative
+9	any recommendations for
+9	looking for recommendations
+9	how do you track
+9	best tool for
+9	alternative to
+9	switching from
+9	migrating away from
+8	keyword monitoring
+8	uptime monitoring
+8	status page
+8	log aggregation
+8	alert fatigue
+8	webhook notifications
+8	workflow automation
+8	ci/cd pipeline
+8	automated alerts
+8	incident management
+8	observability stack
+8	error tracking
+7	developer tools
+7	self-hosting
+7	docker compose
+7	deployment workflow
+7	monitoring stack
+7	saas stack
+7	side project
+7	micro saas
+7	solo founder
+7	indie hacker
+7	reverse proxy
+7	rate limiting
+6	how do you handle
+6	best way to automate
+6	too expensive
+6	pricing increase
+6	vendor lock-in
+6	simple lightweight tool
+6	no-code vs code
+6	cron job monitoring
+6	sqlite in production
+6	fastapi deployment
+5	homelab stack
+5	worth self-hosting
+5	favorite cli tool
+5	productivity setup
+5	tech stack advice
+5	build vs buy
+4	feedback on my project
+4	show off saturday
+4	what are you building
+4	launch checklist
+4	first users

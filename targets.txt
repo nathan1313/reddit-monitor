@@ -1,0 +1,77 @@
+# Example target subreddit list for reddit-monitor (developer tools / SaaS).
+#
+# Three tiers:
+#   TIER 1 — Core: scanned every run. Keep ~15-25 high-signal subs so
+#     each run fits comfortably inside Reddit's rate-limit budget.
+#   TIER 2 — Long tail: sampled randomly by scan_cron.py. Each cron tick
+#     picks a rotating window so the full list gets covered over time.
+#   TIER 3 — Warmup: general Q&A and builder communities with low posting
+#     barriers. Useful for drafting genuinely helpful replies for manual
+#     review while building community credibility.
+
+# === TIER 1: CORE (scanned every run) ===
+selfhosted
+devops
+webdev
+SideProject
+SaaS
+homelab
+sysadmin
+docker
+kubernetes
+programming
+IndieHackers
+startups
+Python
+javascript
+typescript
+
+# === TIER 2: LONG TAIL (sampled by cron) ===
+linux
+linuxadmin
+aws
+googlecloud
+cloudflare
+postgresql
+sqlite
+golang
+rust
+reactjs
+nextjs
+node
+FastAPI
+django
+flask
+netsec
+cybersecurity
+observability
+sre
+DataEngineering
+MachineLearning
+LocalLLaMA
+Entrepreneur
+microsaas
+solopreneur
+SmallBusiness
+B2BMarketing
+ProductManagement
+UXDesign
+softwarearchitecture
+ExperiencedDevs
+devtools
+commandline
+bash
+vim
+neovim
+
+# === TIER 3: WARMUP (general Q&A / low-barrier communities) ===
+NoStupidQuestions
+AskProgramming
+learnprogramming
+cscareerquestions
+AskEngineers
+TechSupport
+LifeProTips
+AskReddit
+productivity
+coding
